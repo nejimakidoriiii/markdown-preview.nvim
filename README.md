@@ -1,5 +1,9 @@
 <h1 align="center"> ✨ Markdown Preview for (Neo)vim ✨ </h1>
 
+> **Personal fork**
+>
+> I forked [Markdown Preview](https://github.com/iamcco/markdown-preview.nvim) to add features for my own use.
+
 > Powered by ❤️
 
 ### Introduction
