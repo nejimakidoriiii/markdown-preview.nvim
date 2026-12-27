@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>404</title>
+  <body>
+    <div>404</div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const pageId = window.location.pathname.split("/")[2];
+      const socket = io({ query: { pageId }, autoConnect: false });
+      socket.on("close_page", () => {
+        socket.close();
+        window.close();
+      });
+      socket.open();
+    </script>
+  </body>
+</html>
