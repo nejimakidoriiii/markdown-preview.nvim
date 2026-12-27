@@ -1,22 +1,23 @@
 " init preview key action
 function! mkdp#autocmd#init() abort
-  execute 'augroup MKDP_REFRESH_INIT' . bufnr('%')
+  augroup MKDP_PREVIEW_SESSION
     autocmd!
-    " refresh autocmd
     if g:mkdp_refresh_slow
-      autocmd CursorHold,BufWrite,InsertLeave <buffer> call mkdp#rpc#preview_refresh()
+      autocmd CursorHold,InsertLeave * call mkdp#rpc#preview_refresh(bufnr('%'))
+      autocmd BufWrite * call mkdp#rpc#preview_refresh(str2nr(expand('<abuf>')))
     else
-      autocmd CursorHold,CursorHoldI,CursorMoved,CursorMovedI <buffer> call mkdp#rpc#preview_refresh()
+      autocmd CursorHold,CursorHoldI,CursorMoved,CursorMovedI * call mkdp#rpc#preview_refresh(bufnr('%'))
     endif
-    " autoclose autocmd
     if g:mkdp_auto_close
-      autocmd BufHidden <buffer> call mkdp#rpc#preview_close()
+      autocmd BufHidden * call mkdp#rpc#preview_close(str2nr(expand('<abuf>')))
     endif
-    " server close autocmd
+    autocmd BufDelete,BufWipeout * call mkdp#rpc#buffer_deleted(str2nr(expand('<abuf>')))
     autocmd VimLeave * call mkdp#rpc#stop_server()
   augroup END
 endfunction
 
-function! mkdp#autocmd#clear_buf() abort
-  execute 'autocmd! ' . 'MKDP_REFRESH_INIT' . bufnr('%')
+function! mkdp#autocmd#clear() abort
+  augroup MKDP_PREVIEW_SESSION
+    autocmd!
+  augroup END
 endfunction

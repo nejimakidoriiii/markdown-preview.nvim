@@ -1,42 +1,41 @@
-let options = {}
+import { escape } from "./utils";
 
-const diagram = (md, opts = {}) => {
-  options = opts
-  const temp = md.renderer.rules.fence.bind(md.renderer.rules)
+const diagram = (md) => {
+  const temp = md.renderer.rules.fence.bind(md.renderer.rules);
   md.renderer.rules.fence = (tokens, idx, options, env, slf) => {
-    const token = tokens[idx]
+    const token = tokens[idx];
     try {
-      if (token.info && token.info.trim() === 'sequence-diagrams') {
-        const code = token.content.trim()
-        return `<div class="sequence-diagrams">${code}</div>`
+      if (token.info && token.info.trim() === "sequence-diagrams") {
+        const code = token.content.trim();
+        return `<div class="sequence-diagrams">${escape(code)}</div>`;
       }
     } catch (e) {
-      console.error(`Parse Diagram Error: `, e)
+      console.error(`Parse Diagram Error: `, e);
     }
-    return temp(tokens, idx, options, env, slf)
-  }
-}
+    return temp(tokens, idx, options, env, slf);
+  };
+};
 
-export const renderDiagram = () => {
-  let list = document.querySelectorAll('.sequence-diagrams')
+export const renderDiagram = (options) => {
+  let list = document.querySelectorAll(".sequence-diagrams");
   if (!list) {
-    return
+    return;
   }
-  list.forEach(item => {
+  list.forEach((item) => {
     try {
-      let d = window.Diagram.parse(item.textContent)
-      item.className = ''
-      item.textContent = ''
+      let d = window.Diagram.parse(item.textContent);
+      item.className = "";
+      item.textContent = "";
       d.drawSVG(item, {
-        theme: 'hand',
-        ...options
-      })
-      d = null
+        theme: "hand",
+        ...options,
+      });
+      d = null;
     } catch (e) {
-      console.error(`Parse Sequence-diagrams Error: ${e}`)
+      console.error(`Parse Sequence-diagrams Error: ${e}`);
     }
-  })
-  list = null
-}
+  });
+  list = null;
+};
 
-export default diagram
+export default diagram;

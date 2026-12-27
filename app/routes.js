@@ -1,131 +1,94 @@
-const fs = require('fs')
-const path = require('path')
-const logger = require('./lib/util/logger')('app/routes')
+const fs = require("fs");
+const path = require("path");
+const { execFileSync } = require("child_process");
+const { pipeline } = require("stream");
 
-const routes = []
+const app = process.cwd();
 
-const use = function (route) {
-  routes.unshift((req, res, next) => () => route(req, res, next))
+function stream(res, file, contentType) {
+  if (contentType) res.setHeader("Content-Type", contentType);
+  return pipeline(fs.createReadStream(file), res, (error) => {
+    if (error && !res.destroyed) res.destroy(error);
+  });
 }
 
-// /page/:number
-use((req, res, next) => {
-  if (/\/page\/\d+/.test(req.asPath)) {
-    return fs.createReadStream('./out/index.html').pipe(res)
-  }
-  next()
-})
+function notFound(res) {
+  res.statusCode = 404;
+  return stream(
+    res,
+    path.join(app, "out", "404.html"),
+    "text/html; charset=utf-8",
+  );
+}
 
-// /_next/path
-use((req, res, next) => {
-  if (/\/_next/.test(req.asPath)) {
-    return fs.createReadStream(path.join('./out', req.asPath)).pipe(res)
+function routes(requestPath, res, css) {
+  if (/^\/(?:(?:page\/)?\d+|document\/[a-f0-9]{36})$/.test(requestPath)) {
+    return stream(
+      res,
+      path.join(app, "out", "index.html"),
+      "text/html; charset=utf-8",
+    );
   }
-  next()
-})
+  if (
+    !/^\/(?:_next|_static)\/[\w./@-]+$/.test(requestPath) ||
+    requestPath
+      .split("/")
+      .some((segment) => segment === ".." || segment === ".")
+  )
+    return notFound(res);
+  const file =
+    css && fs.existsSync(css)
+      ? css
+      : path.join(
+          app,
+          requestPath.startsWith("/_next/") ? "out" : "",
+          requestPath,
+        );
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return notFound(res);
+  const mime = {
+    ".js": "application/javascript",
+    ".css": "text/css",
+    ".ico": "image/x-icon",
+  };
+  return stream(res, file, mime[path.extname(requestPath)]);
+}
 
-// /_static/markdown.css
-// /_static/highlight.css
-use((req, res, next) => {
+function image(res, fileDir, src) {
+  let imgPath;
   try {
-    if (req.mkcss && req.asPath === '/_static/markdown.css') {
-      if (fs.existsSync(req.mkcss)) {
-        return fs.createReadStream(req.mkcss).pipe(res)
-      }
-    } else if (req.hicss && req.asPath === '/_static/highlight.css') {
-      if (fs.existsSync(req.hicss)) {
-        return fs.createReadStream(req.hicss).pipe(res)
-      }
-    }
-  } catch (e) {
-    logger.error('load diy css fail: ', req.asPath, req.mkcss, req.hicss)
+    imgPath = decodeURIComponent(decodeURIComponent(src)).replace(/\\ /g, " ");
+  } catch (error) {
+    if (error instanceof URIError) return notFound(res);
+    throw error;
   }
-  next()
-})
-
-// /_static/path
-use((req, res, next) => {
-  if (/\/_static/.test(req.asPath)) {
-    const fpath = path.join('./', req.asPath)
-    if (fs.existsSync(fpath)) {
-      return fs.createReadStream(fpath).pipe(res)
-    } else {
-      logger.error('No such file:', req.asPath, req.mkcss, req.hicss)
+  if (process.env.MINGW_HOME && !fileDir.includes(":")) {
+    fileDir = execFileSync("cygpath.exe", ["-w", "-a", "--", fileDir], {
+      encoding: "utf8",
+    }).trimEnd();
+  }
+  if (!/^[\\/]/.test(imgPath)) {
+    imgPath = path.join(fileDir, imgPath);
+  } else if (!fs.existsSync(imgPath)) {
+    for (let parent = path.dirname(fileDir); ; parent = path.dirname(parent)) {
+      const candidate = path.join(parent, imgPath);
+      if (fs.existsSync(candidate)) {
+        imgPath = candidate;
+        break;
+      }
+      if (parent === path.dirname(parent)) break;
     }
   }
-  next()
-})
-
-// images
-use(async (req, res, next) => {
-  logger.info('image route: ', req.asPath)
-  const reg = /^\/_local_image_/
-  if (reg.test(req.asPath) && req.asPath !== '') {
-    const plugin = req.plugin
-    const buffers = await plugin.nvim.buffers
-    const buffer = buffers.find(b => b.id === Number(req.bufnr))
-    if (buffer) {
-      let fileDir = ''
-      if (req.custImgPath !== '' ){
-        fileDir = req.custImgPath
-      } else {
-        fileDir = await plugin.nvim.call('expand', `#${req.bufnr}:p:h`)
-      }
-
-      logger.info('fileDir', fileDir)
-
-      const  mingw_home=process.env.MINGW_HOME;
-      if (mingw_home){
-        if(! fileDir.includes(':')){
-          // fileDir is unix-like:      /Z/x/y/...., 'Z' means Z:
-          // the win-like fileDir should be: Z:\x\y...
-          const cygpath = 'cygpath.exe'
-          const cmd=cygpath+' -w'+' -a '+fileDir ;
-          logger.info('cmd',cmd)
-       
-          const { execSync } = require('node:child_process');
-          const result = execSync(cmd);
-          fileDir=result.toString('utf8').replace('\n','');
-
-          logger.info('New fileDir',fileDir);
-        }  
-      }
-
-      let imgPath = decodeURIComponent(decodeURIComponent(req.asPath.replace(reg, '')))
-      imgPath = imgPath.replace(/\\ /g, ' ')
-      if (imgPath[0] !== '/' && imgPath[0] !== '\\') {
-        imgPath = path.join(fileDir, imgPath)
-      } else if (!fs.existsSync(imgPath)) {
-        let tmpDirPath = fileDir
-        while (tmpDirPath !== '/' && tmpDirPath !== '\\') {
-          tmpDirPath = path.normalize(path.join(tmpDirPath, '..'))
-          let tmpImgPath = path.join(tmpDirPath, imgPath)
-          if (fs.existsSync(tmpImgPath)) {
-            imgPath = tmpImgPath
-            break
-          }
-        }
-      }
-      logger.info('imgPath', imgPath);
-      
-      if (fs.existsSync(imgPath) && !fs.statSync(imgPath).isDirectory()) {
-        if (imgPath.endsWith('svg')) {
-          res.setHeader('content-type', 'image/svg+xml')
-        }
-        return fs.createReadStream(imgPath).pipe(res)
-      }
-      logger.error('image not exists: ', imgPath)
-    }
-  }
-  next()
-})
-
-// 404
-use((req, res) => {
-  res.statusCode = 404
-  return fs.createReadStream(path.join('./out', '404.html')).pipe(res)
-})
-
-module.exports = function (req, res, next) {
-  return routes.reduce((next, route) => route(req, res, next), next)()
+  if (!fs.existsSync(imgPath) || !fs.statSync(imgPath).isFile())
+    return notFound(res);
+  const mime = {
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+  };
+  return stream(res, imgPath, mime[path.extname(imgPath).toLowerCase()]);
 }
+
+module.exports = { routes, notFound, image };
