@@ -1,6 +1,7 @@
 export const escape = (str) => {
-  // escape html content
-  const d = document.createElement('div')
-  d.appendChild(document.createTextNode(str))
-  return d.innerHTML
-}
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\u00a0/g, "&nbsp;");
+};
