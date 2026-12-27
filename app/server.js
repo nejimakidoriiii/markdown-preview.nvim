@@ -6,7 +6,7 @@ const { renderMarkdown } = require("./lib/markdown");
 const opener = require("./lib/util/opener");
 const logger = require("./lib/util/logger")("app/server");
 const { getIP } = require("./lib/util/getIP");
-const { routes, notFound, image } = require("./routes");
+const { routes, notFound, documentNotFound, image } = require("./routes");
 
 exports.run = async function () {
   const { plugin } = require("./nvim");
@@ -130,7 +130,7 @@ exports.run = async function () {
         if (!data) {
           discardRender(page);
           page.data = null;
-          return notFound(res);
+          return documentNotFound(res);
         }
         setContent(page, data);
       }

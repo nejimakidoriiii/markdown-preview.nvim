@@ -784,6 +784,12 @@ for (const published of [0, 1]) {
         refusal,
         /displayed target marker|\/document\/[a-f0-9]{36}/,
       );
+      const untrackedPage = await fetch(
+        new URL(`/document/${"0".repeat(36)}`, origin),
+        { signal: AbortSignal.timeout(5000) },
+      );
+      assert.equal(untrackedPage.status, 404);
+      assert.equal(await untrackedPage.text(), refusal);
       assert.deepEqual(
         (await browser.pages()).map((page) => page.context),
         beforeMismatch,
@@ -997,9 +1003,102 @@ for (const autoClose of [0, 1]) {
   );
 }
 
+const queuedBody = "queued old session marker";
+const restartedBody = "restarted body marker";
+
+async function observePreviewUpdates(browser) {
+  await browser.send("script.addPreloadScript", {
+    functionDeclaration: `() => {
+      const setTimer = window.setTimeout.bind(window);
+      const clearTimer = window.clearTimeout.bind(window);
+      window.observePreviewUpdates = (key, marker, hold) => {
+        const events = [];
+        const timers = new Set();
+        let updateBody;
+        const record = (type, value) => {
+          events.push({ type, value });
+          localStorage.setItem(key, JSON.stringify(events));
+        };
+        window.observePreviewPacket = (packet, deliver) => {
+          if (typeof packet !== "string" || !packet.startsWith("42[")) return deliver();
+          const [event, data] = JSON.parse(packet.slice(2));
+          if (event === "refresh_content") {
+            updateBody = data.content;
+            const markers = ${JSON.stringify([queuedBody, restartedBody])};
+            record(event, markers.find((text) => updateBody.includes(text)) ?? null);
+          } else if (event === "close_page") {
+            record(event, null);
+          }
+          try {
+            return deliver();
+          } finally {
+            updateBody = undefined;
+          }
+        };
+        window.setTimeout = (callback, delay, ...args) => {
+          if (delay !== 16 || !updateBody?.includes(marker)) {
+            return setTimer(callback, delay, ...args);
+          }
+          const id = setTimer((...values) => {
+            timers.delete(id);
+            record("fired", id);
+            callback(...values);
+          }, hold ? 60000 : delay, ...args);
+          timers.add(id);
+          record("pending", id);
+          return id;
+        };
+        window.clearTimeout = (id) => {
+          clearTimer(id);
+          if (timers.delete(id)) record("cleared", id);
+        };
+      };
+      window.WebSocket = class extends WebSocket {
+        send(data) {
+          super.send(data);
+          if (data === "5" && new URL(this.url).pathname === "/socket.io/") {
+            window.previewWebSocketReady = true;
+          }
+        }
+        get onmessage() {
+          return super.onmessage;
+        }
+        set onmessage(handler) {
+          super.onmessage = handler && ((event) => {
+            const deliver = () => handler.call(this, event);
+            if (window.observePreviewPacket && new URL(this.url).pathname === "/socket.io/") {
+              return window.observePreviewPacket(event.data, deliver);
+            }
+            return deliver();
+          });
+        }
+      };
+    }`,
+  });
+}
+
+async function watchPreviewUpdates(browser, page, key, marker, hold) {
+  await until("the preview to switch from polling to WebSocket", () =>
+    browser.evaluate(page, "window.previewWebSocketReady === true"),
+  );
+  await browser.evaluate(
+    page,
+    `window.observePreviewUpdates(${JSON.stringify(key)}, ${JSON.stringify(marker)}, ${hold})`,
+  );
+}
+
+async function previewUpdateEvents(browser, observer, key) {
+  return JSON.parse(
+    await browser.evaluate(
+      observer,
+      `localStorage.getItem(${JSON.stringify(key)}) ?? "[]"`,
+    ),
+  );
+}
+
 for (const stop of ["MarkdownPreviewStop", "MarkdownPreviewToggle", "qa!"]) {
   test(
-    `closes linked tabs through ${stop} and keeps the restarted session usable`,
+    `closes linked tabs including a disk reload 404 through ${stop}`,
     { timeout },
     async (t) => {
       const space = await workspace(t);
@@ -1010,12 +1109,26 @@ for (const stop of ["MarkdownPreviewStop", "MarkdownPreviewToggle", "qa!"]) {
         join(space.dir, "next.md"),
         "# linked body\n\n[deeper](deeper.md)",
       );
-      await writeFile(join(space.dir, "deeper.md"), "# deeper disk page");
+      const deeperFile = join(space.dir, "deeper.md");
+      await writeFile(deeperFile, "# deeper disk page");
       const vim = await editor(space, source);
       const browser = await firefox(space);
+      await observePreviewUpdates(browser);
       const start = stop === "MarkdownPreviewToggle" ? stop : "MarkdownPreview";
       const context = await openCommandTab(browser, await vim.start(start));
       await expectBody(browser, context, original);
+      const { context: observer } = await browser.send(
+        "browsingContext.create",
+        {
+          type: "tab",
+        },
+      );
+      const origin = await browser.evaluate(context, "location.origin");
+      await browser.send("browsingContext.navigate", {
+        context: observer,
+        url: `${origin}/test-update-observer`,
+        wait: "complete",
+      });
       const first = await openLink(
         browser,
         context,
@@ -1037,6 +1150,39 @@ for (const stop of ["MarkdownPreviewStop", "MarkdownPreviewToggle", "qa!"]) {
         "deeper.md",
         "deeper disk page",
       );
+      assert.equal(
+        await vim.expression(`bufexists(${vimString(deeperFile)})`),
+        "0",
+      );
+      const deeperUrl = await browser.evaluate(deeper, "location.href");
+      const pageContexts = async () =>
+        new Set((await browser.pages()).map((page) => page.context));
+      const opened = await pageContexts();
+      const oldTabs = new Set([context, first, second, deeper]);
+      const otherTabs = [...opened].filter((id) => !oldTabs.has(id));
+      const expectMissingDiskPage = async (previousBody) => {
+        await unlink(deeperFile);
+        assert.equal(await reload(browser, deeper), 404);
+        assert.equal(
+          await browser.evaluate(deeper, "location.href"),
+          deeperUrl,
+        );
+        assert.ok(
+          !(
+            await browser.evaluate(deeper, "document.body.textContent")
+          ).includes(previousBody),
+          `the 404 must not display "${previousBody}"`,
+        );
+        assert.deepEqual(await pageContexts(), opened);
+      };
+      await expectMissingDiskPage("deeper disk page");
+      await writeFile(deeperFile, "# restored disk page");
+      assert.equal(await reload(browser, deeper), 200);
+      await expectBody(browser, deeper, "restored disk page");
+      assert.equal(await browser.evaluate(deeper, "location.href"), deeperUrl);
+      assert.deepEqual(await pageContexts(), opened);
+      await expectMissingDiskPage("restored disk page");
+
       const sendStop = async () => {
         if (stop === "qa!") {
           await vim.quit();
@@ -1044,13 +1190,55 @@ for (const stop of ["MarkdownPreviewStop", "MarkdownPreviewToggle", "qa!"]) {
           await vim.command(stop);
         }
       };
-      let restarted = null;
-      if (stop === "qa!") {
-        await sendStop();
-      } else {
-        await vim.command(
-          `noautocmd call setline(1, '# queued old session marker') | doautocmd CursorMoved | ${stop}`,
+      const setBody = (marker) =>
+        vim.command(
+          `noautocmd call setline(1, ${vimString(`# ${marker}`)}) | doautocmd CursorMoved`,
         );
+      await watchPreviewUpdates(
+        browser,
+        context,
+        "old-preview",
+        queuedBody,
+        true,
+      );
+      await setBody(queuedBody);
+      const pending = await until(
+        "the old preview update timer to be pending",
+        async () => {
+          const events = await previewUpdateEvents(
+            browser,
+            observer,
+            "old-preview",
+          );
+          return events?.find(({ type }) => type === "pending")?.value;
+        },
+      ).catch(async (error) => {
+        t.diagnostic(
+          JSON.stringify(
+            await previewUpdateEvents(browser, observer, "old-preview"),
+          ),
+        );
+        throw error;
+      });
+      const oldEvents = () =>
+        previewUpdateEvents(browser, observer, "old-preview");
+      assert.match(await browser.body(context), /original document marker/);
+      const beforeStop = await oldEvents();
+      assert.ok(
+        beforeStop.some(
+          ({ type, value }) =>
+            type === "refresh_content" && value === queuedBody,
+        ),
+      );
+      assert.ok(
+        !beforeStop.some(
+          ({ type, value }) =>
+            value === pending && (type === "cleared" || type === "fired"),
+        ),
+      );
+      await sendStop();
+      let restarted = null;
+      if (stop !== "qa!") {
         assert.equal(
           await vim.expression("exists('#MKDP_PREVIEW_SESSION#CursorMoved')"),
           "0",
@@ -1061,19 +1249,42 @@ for (const stop of ["MarkdownPreviewStop", "MarkdownPreviewToggle", "qa!"]) {
         restarted = await vim.start(start);
       }
       await until(
-        "the old command and linked tabs to close",
+        "the old command and non-404 linked tabs to close",
         async () =>
           !(await browser.pages()).some((page) =>
-            [context, first, second, deeper].includes(page.context),
+            [context, first, second].includes(page.context),
           ),
       );
+      await until(
+        "the linked tab displaying HTTP 404 to close",
+        async () => !(await pageContexts()).has(deeper),
+      );
+      const stopped = await oldEvents();
+      const pendingIndex = stopped.findIndex(
+        ({ type, value }) => type === "pending" && value === pending,
+      );
+      const closeIndex = stopped.findIndex(({ type }) => type === "close_page");
+      const clearIndex = stopped.findIndex(
+        ({ type, value }) => type === "cleared" && value === pending,
+      );
+      assert.ok(
+        pendingIndex < closeIndex && closeIndex < clearIndex,
+        JSON.stringify(stopped),
+      );
+      assert.ok(!stopped.some(({ type }) => type === "fired"));
+      assert.deepEqual(await pageContexts(), new Set(otherTabs));
       if (!restarted) return;
       const reopened = await openCommandTab(browser, restarted);
       await expectBody(browser, reopened, original);
-      await vim.command(
-        "noautocmd call setline(1, '# restarted body marker') | doautocmd CursorMoved",
+      await watchPreviewUpdates(
+        browser,
+        reopened,
+        "new-preview",
+        restartedBody,
+        false,
       );
-      await expectBody(browser, reopened, "restarted body marker");
+      await setBody(restartedBody);
+      await expectBody(browser, reopened, restartedBody);
       assert.doesNotMatch(
         await browser.body(reopened),
         /queued old session marker/,
@@ -1085,6 +1296,41 @@ for (const stop of ["MarkdownPreviewStop", "MarkdownPreviewToggle", "qa!"]) {
         "next.md",
         "linked body",
       );
+      const updated = await previewUpdateEvents(
+        browser,
+        reopened,
+        "new-preview",
+      );
+      const rendered = updated.filter(({ type }) => type === "fired");
+      assert.deepEqual(
+        rendered.map(({ value }) => value),
+        updated
+          .filter(({ type }) => type === "pending")
+          .map(({ value }) => value),
+      );
+      assert.equal(
+        rendered.length,
+        1,
+        "the single new body change must not render twice",
+      );
+      assert.ok(
+        updated.some(
+          ({ type, value }) =>
+            type === "refresh_content" && value === restartedBody,
+        ),
+      );
+      assert.ok(
+        !updated.some(
+          ({ type, value }) =>
+            type === "close_page" ||
+            (type === "refresh_content" && value === queuedBody),
+        ),
+      );
+      assert.deepEqual(await oldEvents(), stopped);
+      assert.deepEqual(
+        await pageContexts(),
+        new Set([...otherTabs, reopened, target]),
+      );
       await sendStop();
       await until(
         "both restarted tabs to close",
@@ -1093,6 +1339,8 @@ for (const stop of ["MarkdownPreviewStop", "MarkdownPreviewToggle", "qa!"]) {
             (page) => page.context === reopened || page.context === target,
           ),
       );
+      assert.deepEqual(await pageContexts(), new Set(otherTabs));
+      assert.deepEqual(await oldEvents(), stopped);
     },
   );
 }

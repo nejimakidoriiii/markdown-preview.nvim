@@ -21,6 +21,15 @@ function notFound(res) {
   );
 }
 
+function documentNotFound(res) {
+  res.statusCode = 404;
+  return stream(
+    res,
+    path.join(app, "document-not-found.html"),
+    "text/html; charset=utf-8",
+  );
+}
+
 function routes(requestPath, res, css) {
   if (/^\/(?:(?:page\/)?\d+|document\/[a-f0-9]{36})$/.test(requestPath)) {
     return stream(
@@ -91,4 +100,4 @@ function image(res, fileDir, src) {
   return stream(res, imgPath, mime[path.extname(imgPath).toLowerCase()]);
 }
 
-module.exports = { routes, notFound, image };
+module.exports = { routes, notFound, documentNotFound, image };
