@@ -1,3 +1,11 @@
+> [!IMPORTANT]
+> 個人利用を目的としたフォークです。フォーク後の変更は、すべて [TAKT](https://github.com/nrslib/takt) を使用して 100% 生成 AI が書いています。
+> 
+> <p align="center">
+>   <img src="https://raw.githubusercontent.com/nejimakidoriiii/markdown-preview.nvim/refs/heads/personal/powered-by.svg" alt="powered by" height="60"><br>
+>   <a href="https://github.com/nrslib/takt"><img src="https://raw.githubusercontent.com/nejimakidoriiii/markdown-preview.nvim/refs/heads/personal/takt-logo.svg" alt="TAKT" height="80"></a>
+> </p>
+
 <h1 align="center"> ✨ Markdown Preview for (Neo)vim ✨ </h1>
 
 > Powered by ❤️
