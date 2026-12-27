@@ -10,7 +10,10 @@ function! s:on_stderr(chan_id, msgs, ...) abort
   call mkdp#util#echo_messages('Error', a:msgs)
 endfunction
 function! s:on_exit(chan_id, code, ...) abort
-  let s:mkdp_channel_id = s:is_vim ? v:null : -1
+  if a:chan_id ==# s:mkdp_channel_id
+    let s:mkdp_channel_id = s:is_vim ? v:null : -1
+    call mkdp#autocmd#clear()
+  endif
 endfunction
 
 function! s:start_vim_server(cmd) abort
@@ -63,6 +66,7 @@ function! mkdp#rpc#start_server() abort
 endfunction
 
 function! mkdp#rpc#stop_server() abort
+  call mkdp#autocmd#clear()
   if s:is_vim
     if s:mkdp_channel_id !=# v:null
       let l:status = job_status(s:mkdp_channel_id)
@@ -97,42 +101,52 @@ function! mkdp#rpc#get_server_status() abort
   return 1
 endfunction
 
-function! mkdp#rpc#preview_refresh() abort
+function! s:buffer_event(method, data) abort
   if s:is_vim
     if s:mkdp_channel_id !=# v:null
-      call mkdp#rpc#notify(s:mkdp_channel_id, 'refresh_content', { 'bufnr': bufnr('%') })
+      call mkdp#rpc#notify(s:mkdp_channel_id, a:method, a:data)
     endif
   else
     if s:mkdp_channel_id !=# -1
-      call rpcnotify(s:mkdp_channel_id, 'refresh_content', { 'bufnr': bufnr('%') })
+      call rpcnotify(s:mkdp_channel_id, a:method, a:data)
     endif
   endif
 endfunction
 
-function! mkdp#rpc#preview_close() abort
-  if s:is_vim
-    if s:mkdp_channel_id !=# v:null
-      call mkdp#rpc#notify(s:mkdp_channel_id, 'close_page', { 'bufnr': bufnr('%') })
-    endif
-  else
-    if s:mkdp_channel_id !=# -1
-      call rpcnotify(s:mkdp_channel_id, 'close_page', { 'bufnr': bufnr('%') })
-    endif
-  endif
-  let b:MarkdownPreviewToggleBool = 0
-  call mkdp#autocmd#clear_buf()
+function! mkdp#rpc#preview_refresh(bufnr) abort
+  call s:buffer_event('refresh_content', {'bufnr': a:bufnr})
 endfunction
 
-function! mkdp#rpc#open_browser() abort
-  if s:is_vim
-    if s:mkdp_channel_id !=# v:null
-      call mkdp#rpc#notify(s:mkdp_channel_id, 'open_browser', { 'bufnr': bufnr('%') })
-    endif
-  else
-    if s:mkdp_channel_id !=# -1
-      call rpcnotify(s:mkdp_channel_id, 'open_browser', { 'bufnr': bufnr('%') })
-    endif
+function! mkdp#rpc#preview_close(bufnr) abort
+  call s:buffer_event('close_page', {'bufnr': a:bufnr})
+  call setbufvar(a:bufnr, 'MarkdownPreviewToggleBool', 0)
+endfunction
+
+function! mkdp#rpc#buffer_deleted(bufnr) abort
+  call s:buffer_event('delete_buffer', {'bufnr': a:bufnr})
+endfunction
+
+function! mkdp#rpc#open_browser(combine_only) abort
+  call s:buffer_event('open_browser', {'bufnr': bufnr('%'), 'combineOnly': a:combine_only})
+endfunction
+
+function! mkdp#rpc#snapshot(bufnr) abort
+  let l:active = a:bufnr == bufnr('%')
+  let l:data = {
+        \ 'options': g:mkdp_preview_options,
+        \ 'pageTitle': g:mkdp_page_title,
+        \ 'theme': get(g:, 'mkdp_theme', ''),
+        \ 'isActive': l:active ? 1 : 0,
+        \ 'winline': winline(),
+        \ 'winheight': winheight(0),
+        \ 'cursor': getpos('.'),
+        \ }
+  if a:bufnr > 0 && bufloaded(a:bufnr)
+    let l:name = bufname(a:bufnr)
+    let l:data.name = empty(l:name) ? '' : fnamemodify(l:name, ':p')
+    let l:data.content = getbufline(a:bufnr, 1, '$')
   endif
+  return l:data
 endfunction
 
 function! mkdp#rpc#request(clientId, method, ...) abort

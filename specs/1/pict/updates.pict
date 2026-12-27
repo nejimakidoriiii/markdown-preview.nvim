@@ -1,0 +1,8 @@
+# REQ-026 REQ-027 REQ-028 REQ-033 REQ-034 REQ-035 REQ-036 REQ-038 REQ-051
+# PageKind は操作を行うリンク元。Source はリンク先の取得状態。
+PageKind: CommandPage, IndependentPage
+Source: LoadedVisible, LoadedHidden, ListedUnread, Disk
+RefreshSlow: Off, On
+Combine: Off, On
+Copies: One, Two
+# 各水準は同時に実現可能。拒否すべき操作を制約で除外しない。

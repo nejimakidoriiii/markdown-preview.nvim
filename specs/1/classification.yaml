@@ -1,0 +1,332 @@
+# false の理由は各セルのコメントに記す。
+# Lean: 任意長・任意値について証明する要求は承認されていない。
+REQ-001:
+  gherkin: true
+  quint: false # 対応環境の範囲であり状態遷移でない
+  alloy: false # 環境間の構造制約でない
+  lean: false # 一般定理の証明は要求されていない
+REQ-002:
+  gherkin: false # ベストエフォートの範囲制約。必須成功例を追加しない
+  quint: false # 必須の状態遷移を定めない
+  alloy: false # 必須の構造制約を定めない
+  lean: false # 検証対象外の環境について証明を追加しない
+REQ-003:
+  gherkin: true
+  quint: false # href と非リンクの識別は入力判定
+  alloy: false # HTML の解析結果を構造の仮定にしない
+  lean: false # 一般的なパーサー証明の要求なし
+REQ-004:
+  gherkin: true
+  quint: false # 拡張子の入力判定
+  alloy: false # 文書関係でなく文字列判定
+  lean: false # 一般定理の証明は要求されていない
+REQ-005:
+  gherkin: true
+  quint: false # ページ内移動は受入例で検査
+  alloy: false # 関係の多重度を定めない
+  lean: false # 一般定理の証明は要求されていない
+REQ-006:
+  gherkin: true
+  quint: false # 従来のブラウザ動作との比較
+  alloy: false # 外部サイトをモデル化しない
+  lean: false # 一般定理の証明は要求されていない
+REQ-007:
+  gherkin: true
+  quint: false # 新機能の対象外の互換性
+  alloy: false # 共有パスの構造を定めない
+  lean: false # 一般定理の証明は要求されていない
+REQ-008:
+  gherkin: true
+  quint: false # 対象外ファイルへの HTTP 応答
+  alloy: false # 構造制約でない
+  lean: false # 一般定理の証明は要求されていない
+REQ-009:
+  gherkin: true
+  quint: false # URL の分解規則
+  alloy: false # 文字列処理を関係で代用しない
+  lean: false # 一般的なデコード証明の要求なし
+REQ-010:
+  gherkin: true
+  quint: false # URL の分解規則
+  alloy: false # 文字列処理を関係で代用しない
+  lean: false # 一般的なデコード証明の要求なし
+REQ-011:
+  gherkin: true
+  quint: false # 一度だけのデコードを具体入力で区別
+  alloy: false # 文字列処理を関係で代用しない
+  lean: false # 一般的なデコード証明の要求なし
+REQ-012:
+  gherkin: true
+  quint: false # 各 Document のパス解決を実入力で検査
+  alloy: false # パス解決そのものの証明と混同しない
+  lean: false # 任意パスについての証明要求なし
+REQ-013:
+  gherkin: true
+  quint: false # 絶対パスの入力判定
+  alloy: false # パス文字列をモデル化しない
+  lean: false # 任意パスについての証明要求なし
+REQ-014:
+  gherkin: true
+  quint: false # 親パスの入力判定
+  alloy: false # パス文字列をモデル化しない
+  lean: false # 任意パスについての証明要求なし
+REQ-015:
+  gherkin: true
+  quint: false # 作業ディレクトリを変えた比較で検査
+  alloy: false # ファイルシステム階層は対象外
+  lean: false # 任意パスについての証明要求なし
+REQ-016:
+  gherkin: true
+  quint: false # コマンド非実行は実装境界で観測する
+  alloy: false # コマンド実行系を抽象関係で保証しない
+  lean: false # コマンド処理の一般証明要求なし
+REQ-017:
+  gherkin: true
+  quint: false # 認可関係の静的側面は Alloy に集約
+  alloy: true
+  lean: false # 任意要求列の証明は要求されていない
+REQ-018:
+  gherkin: true
+  quint: false # 認可関係の静的側面は Alloy に集約
+  alloy: true
+  lean: false # 任意要求列の証明は要求されていない
+REQ-019:
+  gherkin: true
+  quint: true
+  alloy: false # 取得とページ作成の順序は Quint
+  lean: false # 任意長の操作列の証明要求なし
+REQ-020:
+  gherkin: true
+  quint: true
+  alloy: true
+  lean: false # 有界検査を超える証明要求なし
+REQ-021:
+  gherkin: true
+  quint: true
+  alloy: false # 失敗時の状態保存は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-022:
+  gherkin: true
+  quint: true
+  alloy: false # エラー応答の遷移は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-023:
+  gherkin: true
+  quint: true
+  alloy: false # ページ非作成の遷移は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-024:
+  gherkin: true
+  quint: true
+  alloy: false # コマンドとクリックの遷移は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-025:
+  gherkin: true
+  quint: true
+  alloy: false # 差し替えの前後関係は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-026:
+  gherkin: true
+  quint: true
+  alloy: false # 本文取得元の選択は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-027:
+  gherkin: true
+  quint: true
+  alloy: false # 未読み込み状態の取得は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-028:
+  gherkin: true
+  quint: true
+  alloy: false # バッファ不在時の取得は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-029:
+  gherkin: true
+  quint: false # エディタ副作用は実装で観測
+  alloy: false # バッファ作成 API をモデル化しない
+  lean: false # 一般定理の証明は要求されていない
+REQ-030:
+  gherkin: true
+  quint: false # エディタ副作用は実装で観測
+  alloy: false # 選択変更 API をモデル化しない
+  lean: false # 一般定理の証明は要求されていない
+REQ-031:
+  gherkin: true
+  quint: false # エディタ副作用は実装で観測
+  alloy: false # ウィンドウ操作 API をモデル化しない
+  lean: false # 一般定理の証明は要求されていない
+REQ-032:
+  gherkin: true
+  quint: false # 利用者に必要な操作の受入条件
+  alloy: false # 構造制約でない
+  lean: false # 一般定理の証明は要求されていない
+REQ-033:
+  gherkin: true
+  quint: true
+  alloy: false # 更新イベントは Quint
+  lean: false # イベント系の一般証明要求なし
+REQ-034:
+  gherkin: true
+  quint: true
+  alloy: false # 更新イベントは Quint
+  lean: false # イベント系の一般証明要求なし
+REQ-035:
+  gherkin: true
+  quint: true
+  alloy: true
+  lean: false # 任意ページ数についての証明要求なし
+REQ-036:
+  gherkin: true
+  quint: true
+  alloy: true
+  lean: false # 任意ページ数についての証明要求なし
+REQ-037:
+  gherkin: true
+  quint: true
+  alloy: false # 再読み込み前後の差は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-038:
+  gherkin: true
+  quint: true
+  alloy: false # Disk から Loaded への追従は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-039:
+  gherkin: true
+  quint: true
+  alloy: false # 再取得失敗への遷移は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-040:
+  gherkin: true
+  quint: true
+  alloy: false # 古い本文への復帰禁止は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-041:
+  gherkin: true
+  quint: true
+  alloy: false # 同じページの再試行は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-042:
+  gherkin: true
+  quint: false # 描画の互換性は実装の表示比較
+  alloy: false # 描画属性を構造で代用しない
+  lean: false # レンダラーの一般証明要求なし
+REQ-043:
+  gherkin: true
+  quint: false # 画像解決の優先順位を実入力で検査
+  alloy: false # ファイルシステムは対象外
+  lean: false # 一般定理の証明は要求されていない
+REQ-044:
+  gherkin: true
+  quint: false # 文書基準の画像解決を実入力で検査
+  alloy: false # ファイルシステムは対象外
+  lean: false # 一般定理の証明は要求されていない
+REQ-045:
+  gherkin: true
+  quint: false # フラグメントの識別は受入例で検査
+  alloy: false # 文字列処理を関係で代用しない
+  lean: false # 一般定理の証明は要求されていない
+REQ-046:
+  gherkin: true
+  quint: false # 実際の初回描画完了を観測する
+  alloy: false # 描画順序は静的構造でない
+  lean: false # 一般定理の証明は要求されていない
+REQ-047:
+  gherkin: true
+  quint: false # 本文と見出し位置を実表示で比較
+  alloy: false # 見出し DOM は対象外
+  lean: false # 一般定理の証明は要求されていない
+REQ-048:
+  gherkin: true
+  quint: false # 既存同期スクロールとの比較
+  alloy: false # スクロール動作は静的構造でない
+  lean: false # 一般定理の証明は要求されていない
+REQ-049:
+  gherkin: true
+  quint: false # 既存設定の互換性を実起動で観測
+  alloy: false # 起動設定は構造制約でない
+  lean: false # 一般定理の証明は要求されていない
+REQ-050:
+  gherkin: true
+  quint: false # 基準実装との互換性を観測する
+  alloy: false # 基準実装の全状態を複製しない
+  lean: false # 一般定理の証明は要求されていない
+REQ-051:
+  gherkin: true
+  quint: true
+  alloy: false # 非表示前後は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-052:
+  gherkin: true
+  quint: true
+  alloy: false # 自動終了前後は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-053:
+  gherkin: true
+  quint: true
+  alloy: false # 削除前後は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-054:
+  gherkin: true
+  quint: true
+  alloy: false # 他文書の状態保存は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-055:
+  gherkin: true
+  quint: true
+  alloy: false # 全ページ終了は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-056:
+  gherkin: true
+  quint: true
+  alloy: false # 全ページ終了は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-057:
+  gherkin: true
+  quint: true
+  alloy: false # 全ページ終了は Quint
+  lean: false # 有界検査を超える証明要求なし
+REQ-058:
+  gherkin: true
+  quint: true
+  alloy: false # 更新処理の停止は Quint
+  lean: false # 任意の実装競合の証明要求なし
+REQ-059:
+  gherkin: true
+  quint: true
+  alloy: false # 再開と更新は Quint
+  lean: false # 任意の実装競合の証明要求なし
+REQ-060:
+  gherkin: true
+  quint: true
+  alloy: false # 再開と停止は Quint
+  lean: false # 任意の実装競合の証明要求なし
+REQ-061:
+  gherkin: false # 実装検証の完了規則。製品動作を追加しない
+  quint: false # 検証工程の制約で製品状態でない
+  alloy: false # 証拠の対応は trace.md で確認
+  lean: false # 証拠収集を定理で代用しない
+REQ-062:
+  gherkin: false # 形式検査と実装試験を分離する工程制約
+  quint: false # 製品状態でない
+  alloy: false # 製品構造でない
+  lean: false # 実装試験を証明で代用しない
+REQ-063:
+  gherkin: false # 検証の代替条件で製品入力でない
+  quint: false # 環境同値性を仮定で保証しない
+  alloy: false # 環境同値性を関係で代用しない
+  lean: false # OS 同値性の一般証明要求なし
+REQ-064:
+  gherkin: false # 追加検証を選ぶ工程制約
+  quint: false # 製品状態でない
+  alloy: false # 製品構造でない
+  lean: false # 一般定理の証明は要求されていない
+REQ-065:
+  gherkin: false # 人間の確認手順を定める工程制約
+  quint: false # 製品状態でない
+  alloy: false # 製品構造でない
+  lean: false # 人間の確認を証明で代用しない
+REQ-066:
+  gherkin: false # 未確認の判定規則で製品応答でない
+  quint: false # 製品状態でない
+  alloy: false # 製品構造でない
+  lean: false # 一般定理の証明は要求されていない
